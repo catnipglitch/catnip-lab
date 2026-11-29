@@ -1,8 +1,5 @@
 # screenshot-ocr-search
 
-ブログ記事「スクリーンショットのフォルダをOCRで文字検索できるようにした（Windows標準のOCR）」の配布物です。
-<!-- TODO(記事の公開時): 記事の URL を入れる（https://catnipglitch.dev/<slug>/ の形） -->
-
 フォルダの画像（主にスクリーンショット）を Windows 標準の OCR（`Windows.Media.Ocr`）で読み、画像ごとに文字と位置を JSON に書き出す Python スクリプトです。
 AI のモデル・外部サービス・ネット通信は使いません。書き出した JSON を検索すれば、スクリーンショットを文字で探せます。
 `--archive` を付けると、撮ってから日数のたった画像を JSON ごと月フォルダへ移して、フォルダを片付けます。
@@ -173,8 +170,4 @@ python -m pytest tests
 
 ## ライセンス
 
-MIT License です。リポジトリの [LICENSE](../../../LICENSE) を参照してください。
-
-## 凍結ポリシー
-
-このフォルダは記事公開時点のスナップショットで、公開後は更新しません。不具合が見つかった場合はこの README に errata として追記します。
+MIT License です。リポジトリの [LICENSE](../LICENSE) を参照してください。

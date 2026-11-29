@@ -5,6 +5,14 @@
 Python の標準ライブラリだけで動く。OCR は同じフォルダの ocr_worker.ps1 を Windows PowerShell 5.1 で動かして行う。
 使い方は同じフォルダの README.md と `python image_extract_text_windows.py --help` を参照。
 
+動作上の制限:
+- 確かめたのは Windows 11 だけ。OCR の言語（既定 ja）が Windows に入っていなければ、入れ方を出して止まる
+- HEIC は対象にしない。WebP は「WebP 画像拡張機能」を外していれば、その画像だけ失敗になる
+- OCR が受け付ける大きさ（長辺 10000px）を超える画像は縮めて読む。位置は元の画像の座標に戻す
+- OneDrive の「オンラインだけ」のファイルは、--include-online-only を付けないと読まずに飛ばす
+- --archive の移動は上書きしない。移す先に同じ名前があれば、その 1 枚は移さずに失敗として数える
+- このスクリプトが書いたものではない JSON や壊れた JSON は、--overwrite でも上書きしない
+
 SPDX-License-Identifier: MIT
 """
 

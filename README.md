@@ -4,12 +4,10 @@
 
 ## フォルダ構成
 
-記事 1 本につきフォルダ 1 つを `yyyy/mm/slug/` の形式で切っています。`slug` は記事 URL の末尾と対応します。
+記事 1 本につきフォルダ 1 つを、記事の slug（記事 URL の末尾）の名前で切っています。`2026/08/` などの日付のフォルダは凍結済みで、そのまま残しています。
 
 ```
-2026/
-  08/
-    cf-builds-mcp/   ← https://catnipglitch.dev/cf-builds-mcp/ の配布物
+screenshot-ocr-search/   ← https://catnipglitch.dev/screenshot-ocr-search/ の配布物
 ```
 
 ## 凍結ポリシー
