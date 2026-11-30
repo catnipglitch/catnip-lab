@@ -11,7 +11,7 @@ import os
 import struct
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -40,6 +40,11 @@ def touch(path: Path, data: bytes = b"x", mtime: float | None = None) -> Path:
     if mtime is not None:
         os.utime(path, (mtime, mtime))
     return path
+
+
+def at(day: str) -> float:
+    """yyyy-mm-dd の 10 時の timestamp。画像の更新日時（撮った日）に使う。"""
+    return datetime.fromisoformat(f"{day}T10:00:00").timestamp()
 
 
 def write_record(out: Path, image_name: str, mtime: float | None = None) -> None:
@@ -92,13 +97,27 @@ def test_join_line_text_removes_spaces_between_japanese():
     assert join_line_text(["Windows", "Update", "の", "確", "認"]) == "Windows Updateの確認"
 
 
-def test_captured_at_prefers_file_name(tmp_path):
-    img = touch(tmp_path / "Title-GoogleChrome-2026-11-28_18h29_55.png")
-    assert captured_at(img) == (datetime(2026, 11, 28, 18, 29, 55), "name")
-    img2 = touch(tmp_path / "shot_20260102.png")
-    assert captured_at(img2) == (datetime(2026, 1, 2), "name")
-    img3 = touch(tmp_path / "capture_01.png")
-    assert captured_at(img3)[1] == "created"
+def test_captured_at_uses_modified_time_not_file_name(tmp_path):
+    when = datetime(2025, 3, 4, 5, 6, 7)
+    for name in ("Title-GoogleChrome-2026-11-28_18h29_55.png", "shot_20260102.png", "capture_01.png"):
+        img = touch(tmp_path / name)
+        os.utime(img, (when.timestamp(), when.timestamp()))
+        assert captured_at(img) == (when, "modified")
+
+
+def test_archive_decides_by_modified_time(tmp_path):
+    now = datetime(2026, 11, 30, 12, 0, 0)
+    old = touch(tmp_path / "2026-11-29_10h00_00.png")  # 名前は新しいが、更新日時は 20 日前
+    new = touch(tmp_path / "2020-01-01_10h00_00.png")  # 名前は古いが、更新日時は 1 日前
+    for img, days in ((old, 20), (new, 1)):
+        ts = (now - timedelta(days=days)).timestamp()
+        os.utime(img, (ts, ts))
+    ocr = {img: tmp_path / OCR_DIR / (img.stem + ".json") for img in (old, new)}
+    moves, problems, waiting = plan_archive(tmp_path, [old, new], ocr, days=14, unit="month", now=now)
+    assert [mv.image for mv in moves] == [old]
+    assert moves[0].dest_image == tmp_path / "2026-11" / old.name
+    assert moves[0].source == "modified"
+    assert problems == [] and waiting == 0
 
 
 def test_make_plan_skips_up_to_date_and_refuses_foreign(tmp_path):
@@ -149,10 +168,10 @@ def test_make_plan_skips_online_only(tmp_path, monkeypatch):
 
 def test_plan_archive(tmp_path):
     now = datetime(2026, 11, 28, 12, 0)
-    old = touch(tmp_path / "2026-10-01_10h00_00.png")
-    recent = touch(tmp_path / "2026-11-20_10h00_00.png")
-    no_ocr = touch(tmp_path / "2026-09-01_10h00_00.png")
-    clash = touch(tmp_path / "2026-10-02_10h00_00.png")
+    old = touch(tmp_path / "2026-10-01_10h00_00.png", mtime=at("2026-10-01"))
+    recent = touch(tmp_path / "2026-11-20_10h00_00.png", mtime=at("2026-11-20"))
+    no_ocr = touch(tmp_path / "2026-09-01_10h00_00.png", mtime=at("2026-09-01"))
+    clash = touch(tmp_path / "2026-10-02_10h00_00.png", mtime=at("2026-10-02"))
     touch(tmp_path / "2026-10" / "2026-10-02_10h00_00.png")
     ocr_json = {p: tmp_path / OCR_DIR / (p.stem + ".json") for p in (old, recent, clash)}
 
@@ -170,7 +189,7 @@ def test_plan_archive(tmp_path):
 
 
 def test_do_move_moves_image_and_json(tmp_path):
-    img = touch(tmp_path / "2026-10-01_10h00_00.png")
+    img = touch(tmp_path / "2026-10-01_10h00_00.png", mtime=at("2026-10-01"))
     js = tmp_path / OCR_DIR / "2026-10-01_10h00_00.json"
     write_record(js, img.name)
     moves, _, _ = plan_archive(tmp_path, [img], {img: js}, days=14, unit="month", now=datetime(2026, 11, 28))
@@ -197,7 +216,7 @@ def test_archive_returns_paths_after_move(tmp_path, monkeypatch, capsys):
     old = touch(tmp_path / "2020-10-01_10h00_00.png")
     keep = touch(tmp_path / "keep.png")
     os.utime(keep, None)
-    monkeypatch.setattr(m, "captured_at", lambda p: (datetime(2020, 10, 1), "name") if p.name == old.name else (datetime.now(), "name"))
+    monkeypatch.setattr(m, "captured_at", lambda p: (datetime(2020, 10, 1), "modified") if p.name == old.name else (datetime.now(), "modified"))
     folder = tmp_path.resolve()
 
     assert invoke(main, [str(tmp_path), "--archive", "--json"]) == 0
@@ -217,7 +236,7 @@ def test_check_ready_shows_install_help_for_japanese():
 
 def test_dry_run_writes_nothing(tmp_path, capsys):
     shots = tmp_path / "shots"
-    touch(shots / "2026-10-01_10h00_00.png")
+    touch(shots / "2026-10-01_10h00_00.png", mtime=at("2026-10-01"))
     touch(shots / "Originals" / "x.presso")
 
     assert invoke(main, [str(shots), "--archive", "--dry-run", "--json"]) == 0

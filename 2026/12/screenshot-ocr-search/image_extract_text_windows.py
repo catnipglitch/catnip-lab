@@ -14,7 +14,6 @@ import argparse
 import ctypes
 import json
 import os
-import re
 import subprocess
 import sys
 import time
@@ -26,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 COMMAND = "image-extract-text-windows"
-TOOL_VERSION = "1.0.0"
+TOOL_VERSION = "1.1.0"
 SCHEMA = "image-extract-text-windows/v1"
 
 # Windows.Graphics.Imaging.BitmapDecoder が既定で読める形式。WebP は Windows 11 に最初から入っている
@@ -55,11 +54,6 @@ FILE_ATTRIBUTE_OFFLINE = 0x1000
 FILE_ATTRIBUTE_RECALL_ON_OPEN = 0x40000
 FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS = 0x400000
 ONLINE_ONLY_MASK = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
-
-# Screenpresso の既定の名前（2026-11-28_19h58_55.png）と、ウィンドウのタイトルなどを前に付けた名前
-# （<タイトル>-<アプリ>-2026-11-28_19h58_55.png）の日時。区切りが - _ . 空白 の yyyy-mm-dd も拾う
-NAME_DATETIME = re.compile(r"(\d{4})-(\d{2})-(\d{2})_(\d{2})h(\d{2})_(\d{2})")
-NAME_DATE = re.compile(r"(?<!\d)(20\d{2})[-_. ]?(\d{2})[-_. ]?(\d{2})(?!\d)")
 
 LANGUAGE_HELP = """\
 日本語の OCR 言語が入っていません。次のどちらかで入れてから、もう一度実行してください（ダウンロードは Windows 自身が行います）。
@@ -94,7 +88,7 @@ OneDrive のオンラインだけのファイル（読むとダウンロード�
 
 --archive: OCR の後、FOLDER の直下にある画像のうち、撮った日から --archive-days 日たったものを
   FOLDER\\<yyyy-mm>\\（--archive-unit day なら <yyyy-mm-dd>\\）へ移し、JSON も <yyyy-mm>\\{OCR_DIR}\\ へ移す。
-  撮った日はファイル名の日時（2026-11-28_19h58_55 など）、無ければファイルの作成日時。
+  撮った日は画像の更新日時（ファイル名は見ない。作成日時はコピーで変わるので使わない）。
   OCR が済んでいない画像（失敗・--max-count で次回に回したもの）は移さない。
   移す先に同じ名前のファイルがあれば上書きせず、失敗として数える。--dry-run で移す内容だけを表示する。
 
@@ -308,22 +302,12 @@ def make_plan(
 
 
 def captured_at(img: Path) -> tuple[datetime, str]:
-    """撮った日時と、その出どころ（"name" か "created"）を返す。"""
-    m = NAME_DATETIME.search(img.name)
-    if m:
-        try:
-            return datetime(*map(int, m.groups())), "name"
-        except ValueError:
-            pass
-    m = NAME_DATE.search(img.name)
-    if m:
-        try:
-            return datetime(*map(int, m.groups())), "name"
-        except ValueError:
-            pass
-    st = img.stat()
-    created = getattr(st, "st_birthtime", None) or st.st_ctime
-    return datetime.fromtimestamp(created), "created"
+    """撮った日時と、その出どころ（いつも "modified"）を返す。
+
+    ファイル名の付け方が変わっても影響しないよう、名前は見ずに更新日時（LastWriteTime）を使う。
+    作成日時はコピーや同期で変わるので使わない。
+    """
+    return datetime.fromtimestamp(img.stat().st_mtime), "modified"
 
 
 def date_folder(when: datetime, unit: str) -> str:
@@ -575,7 +559,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--priority", choices=list(PRIORITIES), default="below-normal", help="このコマンドと OCR のプロセスの優先度"
     )
     parser.add_argument("--archive", action="store_true", help="OCR の後、日数のたった画像を日付のフォルダへ JSON ごと移す")
-    parser.add_argument("--archive-days", type=int, default=14, help="--archive で移す画像の、撮った日からの日数")
+    parser.add_argument("--archive-days", type=int, default=14, help="--archive で移す画像の、撮った日（更新日時）からの日数")
     parser.add_argument(
         "--archive-unit", choices=["month", "day"], default="month", help="--archive の移す先のフォルダ（month = yyyy-mm、day = yyyy-mm-dd）"
     )
@@ -722,9 +706,8 @@ def dry_run(args, folder: Path, plan: Plan, top_images: Sequence[Path], now: dat
         for m in moves:
             key = m.dest_image.parent.name
             by_dest[key] = by_dest.get(key, 0) + 1
-        from_name = sum(1 for m in moves if m.source == "name")
         log(
-            f"移す予定 {len(moves)} 枚（撮った日: ファイル名 {from_name} 枚、作成日時 {len(moves) - from_name} 枚）: "
+            f"移す予定 {len(moves)} 枚（撮った日は更新日時）: "
             + (", ".join(f"{k}\\ へ {v} 枚" for k, v in sorted(by_dest.items())) or "なし")
             + (f"、OCR がまだで移さない {waiting} 枚" if waiting else "")
         )
