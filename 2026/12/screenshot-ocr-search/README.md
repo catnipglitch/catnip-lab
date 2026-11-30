@@ -77,13 +77,13 @@ python image_extract_text_windows.py D:\Pictures\Screenshots --archive
 ```json
 {
   "schema": "image-extract-text-windows/v1",
-  "tool": {"name": "image-extract-text-windows", "version": "1.0.0"},
+  "tool": {"name": "image-extract-text-windows", "version": "1.1.0"},
   "source": {
     "file_name": "2026-11-28_19h58_55.png",
     "size_bytes": 88626,
     "modified": "2026-11-28T19:58:55+09:00",
     "captured": "2026-11-28T19:58:55+09:00",
-    "captured_from": "name"
+    "captured_from": "modified"
   },
   "image": {"width": 1920, "height": 1080, "decoder": "PNG Decoder", "ocr_scale": 1},
   "ocr": {
@@ -104,7 +104,7 @@ python image_extract_text_windows.py D:\Pictures\Screenshots --archive
 }
 ```
 
-- `source.modified` は画像の更新日時、`source.captured` は撮った日時です。`captured_from` はその出どころで、`name` = ファイル名の日時、`created` = ファイルの作成日時です
+- `source.modified` は画像の更新日時、`source.captured` は撮った日時で、どちらも画像の更新日時（LastWriteTime）です。`captured_from` はその出どころで、いつも `modified` です（1.0.0 の JSON には、ファイル名から取った `name` と作成日時から取った `created` もあります）
 - `ocr.text` は行を改行でつないだ全文です。`lines[].bbox` と `words[].bbox` は元の画像のピクセル座標（左上が原点）です
 - Windows の OCR は日本語を 1 文字ずつの単語で返し、そのまま並べると「設 定」のように空白が入ります。`lines[].text` は、日本語の文字に接する単語の間の空白を詰めてつないだものです（英数字どうしの間の空白は残します）
 - 画像の場所は JSON に書きません（`--archive` で動くため）。JSON の場所（`<画像のフォルダ>\ocr\`）と `source.file_name` から画像がわかります
@@ -119,8 +119,8 @@ Get-ChildItem D:\Pictures\Screenshots -Recurse -Filter *.json | Select-String '�
 
 - `--archive` を付けたときだけ画像を動かします。`--dry-run` と一緒に付けると、何をどこへ移すかを表示するだけになります
 - 対象: フォルダの直下にある画像のうち、撮った日から `--archive-days` 日（既定 14 日）たったもの。サブフォルダ（移した後の月フォルダなど）の画像は動かしません
-- 撮った日: ファイル名の日時を使います（Screenpresso の名前 `2026-11-28_19h58_55.png`、その前にウィンドウのタイトルなどを付けた名前、`yyyy-mm-dd`・`yyyymmdd` を拾います）。
-  名前に日付が無いもの（`capture_01.png` など）だけ、ファイルの作成日時を使います。OneDrive などで別の PC に同期すると、作成日時が同期した日になることがあるので、名前を優先しています
+- 撮った日: 画像の更新日時（LastWriteTime）を使います。ファイル名は見ないので、名前の付け方が変わっても影響しません。
+  作成日時はコピーや OneDrive の同期で変わることがあるので使いません。画像を編集して上書きすると、その日が撮った日になります
 - 移す先: `<フォルダ>\<yyyy-mm>\`（`--archive-unit day` なら `<フォルダ>\<yyyy-mm-dd>\`）。JSON も `<フォルダ>\<yyyy-mm>\ocr\` へ一緒に移します
 - 移す前に OCR を済ませます。OCR に失敗した画像と、`--max-count` で次回に回した画像は、今回は移しません
 
