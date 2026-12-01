@@ -132,7 +132,7 @@
             ink: "#0b0816", shadow: "#141033", landBase: LAND, coast: LAND, coastW: 6 });
           var fill = M.recolor(values);
 
-          // 吹き出し（県の本島の中心の上に置く）
+          // 吹き出し（先は県の内側に必ず入る点 els[県].p を指す。JapanMap の labelPoint）
           var bubbleBox = root.querySelector(".jm-bubbles");
           var hl = list(V.highlight).map(function (c) { return ("0" + c).slice(-2); }).filter(function (c) { return M.els[c]; }).slice(0, 3);
           var bubbles = hl.map(function (code) {
@@ -142,9 +142,9 @@
             b.querySelector("span").textContent = e.name;
             b.querySelector("b").textContent = values[code] == null ? "—" : fmt(values[code]) + unit;
             bubbleBox.appendChild(b);
-            return { el: b, pref: e.el, c: e.c };
+            return { el: b, pref: e.el, c: e.p };
           });
-          // 置き場所は 上 → 下 → 左 → 右 の順に試し、先に置いた吹き出し・ほかの吹き出しの県の中心・地図の枠の外にかからない所にする
+          // 置き場所は 上 → 下 → 左 → 右 の順に試し、先に置いた吹き出し・ほかの吹き出しが指す点・地図の枠の外にかからない所にする
           // （九州の県どうしなど、近い県を並べたとき）。どこもかかるときは上に置く
           var PANEL = { w: 964, h: 884 };
           var SIDES = {
