@@ -1,0 +1,217 @@
+<!-- japan-map: 日本の都道府県を数字で塗り分けるブロック（1920×1080・10 秒）。
+     HyperFrames のカタログの spain-map（heygen-com/hyperframes、Copyright 2026 HeyGen, Inc.、Apache-2.0）を参考に作った派生物。
+     ライセンスの本文は ../LICENSE-hyperframes-Apache-2.0.txt、spain-map から変えたことは ../README.md と ../assets/japan-map.js の先頭。
+     数字・区切り・色・文字は、下の data-composition-variables の既定値か、外からの上書き（data-variable-values・render --variables）で入れ替える。
+     使うもの: ../assets/data/japan-prefs.js（window.JAPAN_TOPO）、../assets/japan-map.js（window.JapanMap）、../assets/fonts/ -->
+<!doctype html>
+<html lang="ja" data-composition-variables='[
+  {"id":"kicker","type":"string","label":"見出しの上の札","default":"ふるさと納税"},
+  {"id":"title","type":"string","label":"見出し","default":"受け入れ額の地図"},
+  {"id":"subtitle","type":"string","label":"副題","default":"令和7年度・決算見込み。都道府県と県内の市区町村の合計"},
+  {"id":"unit","type":"string","label":"単位","default":"億円"},
+  {"id":"values","type":"string","label":"数字（コード:値 をカンマで区切る。コードは 01 北海道〜47 沖縄県）","default":"01:1888,02:97,03:236,04:377,05:185,06:416,07:103,08:450,09:186,10:150,11:144,12:296,13:162,14:260,15:440,16:45,17:101,18:197,19:514,20:287,21:271,22:584,23:398,24:154,25:199,26:258,27:473,28:354,29:48,30:234,31:67,32:65,33:127,34:68,35:59,36:44,37:94,38:205,39:161,40:602,41:364,42:173,43:407,44:128,45:625,46:440,47:178"},
+  {"id":"bins","type":"string","label":"色の区切り（昇順、4 つ）","default":"100,200,400,800"},
+  {"id":"color1","type":"color","label":"色 1（いちばん少ない）","default":"#fde7d6"},
+  {"id":"color2","type":"color","label":"色 2","default":"#f9c49a"},
+  {"id":"color3","type":"color","label":"色 3","default":"#f59a5f"},
+  {"id":"color4","type":"color","label":"色 4","default":"#f25c3b"},
+  {"id":"color5","type":"color","label":"色 5（いちばん多い）","default":"#a8261a"},
+  {"id":"highlight","type":"string","label":"吹き出しを出す県（コードをカンマで区切る。3 つまで）","default":"01,45,40"},
+  {"id":"source","type":"string","label":"出典","default":"出典: 総務省「ふるさと納税に関する現況調査」（令和8年度）をもとに作成／地図: 「国土数値情報（行政区域データ）」（国土交通省）をもとに catnipglitch が加工して作成"}
+]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Japan Map</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+    <script src="../assets/data/japan-prefs.js"></script>
+    <script src="../assets/japan-map.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #1b1530; }
+    </style>
+  </head>
+  <body>
+    <div id="japan-map" data-composition-id="japan-map" data-width="1920" data-height="1080" data-start="0" data-duration="10">
+      <div class="jm-stripes"></div>
+      <div class="jm-head">
+        <div class="jm-kicker"></div>
+        <h1 class="jm-title"></h1>
+        <p class="jm-subtitle"></p>
+      </div>
+      <div class="jm-legend">
+        <div class="jm-chips"></div>
+        <div class="jm-ticks"></div>
+      </div>
+      <div class="jm-panel">
+        <svg class="jm-svg"></svg>
+        <div class="jm-bubbles"></div>
+      </div>
+      <div class="jm-source"></div>
+      <style>
+        @font-face { font-family: "Dela Gothic One"; src: url("../assets/fonts/DelaGothicOne-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
+        @font-face { font-family: "Zen Kaku Gothic New"; src: url("../assets/fonts/ZenKakuGothicNew-Bold.woff2") format("woff2"); font-weight: 700; font-display: block; }
+        #japan-map { --navy: #1b1530; --white: #f5f1ea; --accent: #f25c3b; --ink: #0b0816; --sea: #3b4a8c;
+          position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--navy); color: var(--white);
+          font-family: "Zen Kaku Gothic New", "Noto Sans JP", sans-serif; font-weight: 700; }
+        #japan-map .jm-stripes { position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(255,255,255,0.035) 0 14px, transparent 14px 40px); }
+        #japan-map .jm-head { position: absolute; left: 90px; top: 110px; width: 720px; }
+        #japan-map .jm-kicker { display: inline-block; background: var(--accent); color: var(--ink); border: 6px solid var(--ink); border-radius: 14px;
+          padding: 4px 26px 8px; font-size: 44px; transform: rotate(-2deg); box-shadow: 8px 8px 0 var(--ink); opacity: 0; }
+        #japan-map .jm-title { margin-top: 36px; font-family: "Dela Gothic One", "Zen Kaku Gothic New", sans-serif; font-weight: 400; font-size: 84px; line-height: 1.2;
+          color: var(--white); -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; text-shadow: 9px 9px 0 var(--accent); }
+        #japan-map .jm-subtitle { margin-top: 28px; font-size: 30px; line-height: 1.5; color: #d8d2e8; opacity: 0; }
+        #japan-map .jm-legend { position: absolute; left: 90px; top: 690px; width: 640px; opacity: 0; }
+        #japan-map .jm-chips { display: flex; gap: 10px; }
+        #japan-map .jm-chips div { flex: 1; height: 34px; border: 5px solid var(--ink); border-radius: 10px; box-shadow: 4px 4px 0 var(--ink); }
+        #japan-map .jm-ticks { position: relative; height: 44px; margin-top: 10px; font-size: 26px; }
+        #japan-map .jm-ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+        #japan-map .jm-panel { position: absolute; left: 860px; top: 60px; width: 980px; height: 900px; border: 8px solid var(--ink); border-radius: 32px;
+          background: var(--sea); box-shadow: 16px 16px 0 var(--accent); overflow: hidden; }
+        #japan-map .jm-svg { position: absolute; left: 0; top: 0; }
+        #japan-map .jm-svg .pref { opacity: 0; }
+        #japan-map .jm-svg .inset-frame { opacity: 0; }
+        #japan-map .jm-bubbles { position: absolute; inset: 0; }
+        #japan-map .jm-bubble { position: absolute; left: 0; top: 0; background: var(--white); color: var(--ink); border: 5px solid var(--ink); border-radius: 18px;
+          padding: 4px 18px 8px; box-shadow: 6px 6px 0 var(--ink); white-space: nowrap; text-align: center; opacity: 0; font-size: 28px; line-height: 1.2; }
+        #japan-map .jm-bubble b { display: block; font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 40px; }
+        #japan-map .jm-bubble::after { content: ""; position: absolute; left: 50%; bottom: -16px; width: 22px; height: 22px; background: var(--white);
+          border-right: 5px solid var(--ink); border-bottom: 5px solid var(--ink); transform: translateX(-50%) rotate(45deg); }
+        #japan-map .jm-bubble.below::after { bottom: auto; top: -16px; border: none; border-left: 5px solid var(--ink); border-top: 5px solid var(--ink); }
+        #japan-map .jm-bubble.left::after { left: auto; right: -16px; bottom: auto; top: 50%; transform: translateY(-50%) rotate(45deg); border: none; border-right: 5px solid var(--ink); border-top: 5px solid var(--ink); }
+        #japan-map .jm-bubble.right::after { left: -16px; bottom: auto; top: 50%; transform: translateY(-50%) rotate(45deg); border: none; border-left: 5px solid var(--ink); border-bottom: 5px solid var(--ink); }
+        #japan-map .jm-source { position: absolute; left: 90px; right: 90px; bottom: 30px; font-size: 24px; color: #a9a2c2; opacity: 0; }
+      </style>
+      <script>
+        (function () {
+          var root = document.getElementById("japan-map");
+
+          // ---- 入れる値（HyperFrames の変数。ブラウザで直に開いたときは <html> の既定値を読む） ----
+          function readVars() {
+            if (window.__hyperframes && typeof window.__hyperframes.getVariables === "function") return window.__hyperframes.getVariables();
+            var out = {};
+            try {
+              JSON.parse(document.documentElement.getAttribute("data-composition-variables") || "[]").forEach(function (d) { out[d.id] = d.default; });
+            } catch (e) { /* 読めなければ空のまま */ }
+            return out;
+          }
+          var V = readVars();
+          function list(s) { return String(s || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean); }
+          var values = {};
+          list(V.values).forEach(function (kv) {
+            var p = kv.split(":"); var code = ("0" + p[0].trim()).slice(-2); var n = Number(p[1]);
+            if (!isNaN(n)) values[code] = n;
+          });
+          var bins = list(V.bins).map(Number).filter(function (n) { return !isNaN(n); }).sort(function (a, b) { return a - b; }).slice(0, 4);
+          var colors = [V.color1, V.color2, V.color3, V.color4, V.color5].slice(0, bins.length + 1);
+          var unit = V.unit || "";
+          function fmt(n) { return Number(n).toLocaleString("ja-JP"); }
+
+          root.querySelector(".jm-kicker").textContent = V.kicker || "";
+          root.querySelector(".jm-kicker").hidden = !V.kicker;
+          root.querySelector(".jm-title").textContent = V.title || "";
+          root.querySelector(".jm-subtitle").textContent = V.subtitle || "";
+          root.querySelector(".jm-source").textContent = V.source || "";
+
+          // 凡例: 色の段と、区切りの数字（段と段の間に置く）
+          var chips = root.querySelector(".jm-chips"), ticks = root.querySelector(".jm-ticks");
+          colors.forEach(function (c) { var d = document.createElement("div"); d.style.background = c; chips.appendChild(d); });
+          var step = (640 + 10) / colors.length;
+          bins.forEach(function (b, i) {
+            var s = document.createElement("span"); s.textContent = fmt(b); s.style.left = (step * (i + 1) - 5) + "px"; ticks.appendChild(s);
+          });
+          var u = document.createElement("span"); u.textContent = "（" + unit + "）"; u.style.left = "auto"; u.style.right = "0"; u.style.transform = "none"; u.style.top = "48px"; u.style.fontSize = "22px";
+          if (unit) ticks.appendChild(u);
+
+          // ---- 地図 ----
+          var LAND = "#f5f1ea";
+          var M = JapanMap.draw({ id: "jmb", svg: root.querySelector(".jm-svg"), topo: window.JAPAN_TOPO, width: 964, height: 884, pad: 28,
+            values: values, bins: bins, colors: colors, inset: { x: 30, y: 30, w: 250, h: 200 },
+            ink: "#0b0816", shadow: "#141033", landBase: LAND, coast: LAND, coastW: 6 });
+          var fill = M.recolor(values);
+
+          // 吹き出し（先は県の内側に必ず入る点 els[県].p を指す。JapanMap の labelPoint）
+          var bubbleBox = root.querySelector(".jm-bubbles");
+          var hl = list(V.highlight).map(function (c) { return ("0" + c).slice(-2); }).filter(function (c) { return M.els[c]; }).slice(0, 3);
+          var bubbles = hl.map(function (code) {
+            var e = M.els[code], b = document.createElement("div");
+            b.className = "jm-bubble";
+            b.innerHTML = "<span></span><b></b>";
+            b.querySelector("span").textContent = e.name;
+            b.querySelector("b").textContent = values[code] == null ? "—" : fmt(values[code]) + unit;
+            bubbleBox.appendChild(b);
+            return { el: b, pref: e.el, c: e.p };
+          });
+          // 置き場所は 上 → 下 → 左 → 右 の順に試し、先に置いた吹き出し・ほかの吹き出しが指す点・地図の枠の外にかからない所にする
+          // （九州の県どうしなど、近い県を並べたとき）。どこもかかるときは上に置く
+          var PANEL = { w: 964, h: 884 };
+          var SIDES = {
+            above: { x: 0, y: -26, xp: -50, yp: -100, o: "50% 100%" },
+            below: { x: 0, y: 26, xp: -50, yp: 0, o: "50% 0%" },
+            left: { x: -30, y: 0, xp: -100, yp: -50, o: "100% 50%" },
+            right: { x: 30, y: 0, xp: 0, yp: -50, o: "0% 50%" },
+          };
+          function rectAt(b, s) {
+            var w = b.el.offsetWidth, h = b.el.offsetHeight, S = SIDES[s];
+            var l = b.c[0] + S.x + (S.xp / 100) * w, t = b.c[1] + S.y + (S.yp / 100) * h;
+            return { left: l, top: t, right: l + w, bottom: t + h };
+          }
+          function hit(a, r) { return a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom; }
+          var placed = [];
+          bubbles.forEach(function (b) {
+            var side = ["above", "below", "left", "right"].filter(function (s) {
+              var r = rectAt(b, s);
+              if (r.left < 0 || r.top < 0 || r.right > PANEL.w || r.bottom > PANEL.h) return false;
+              if (placed.some(function (p) { return hit(p, r); })) return false;
+              return !bubbles.some(function (o) { return o !== b && o.c[0] > r.left && o.c[0] < r.right && o.c[1] > r.top && o.c[1] < r.bottom; });
+            })[0] || "above";
+            var S = SIDES[side];
+            b.el.classList.add(side);
+            gsap.set(b.el, { x: b.c[0] + S.x, y: b.c[1] + S.y, xPercent: S.xp, yPercent: S.yp, transformOrigin: S.o });
+            placed.push(rectAt(b, side));
+          });
+
+          // ---- タイムライン（10 秒） ----
+          var tl = gsap.timeline({ paused: true });
+          tl.fromTo(root.querySelector(".jm-kicker"), { y: -40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 0.1);
+          tl.fromTo(root.querySelector(".jm-title"), { scale: 0.7, rotation: -4, opacity: 0, transformOrigin: "0% 50%" }, { scale: 1, rotation: 0, opacity: 1, duration: 0.45, ease: "back.out(2.4)" }, 0.2);
+          tl.to(root.querySelector(".jm-subtitle"), { opacity: 1, duration: 0.4 }, 0.7);
+          tl.fromTo(root.querySelector(".jm-panel"), { x: 1100, rotation: 4 }, { x: 0, rotation: 0, duration: 0.45, ease: "power3.out" }, 0.3);
+
+          // 1: 県が北から南へ跳ねて表れる（塗る前の陸の色。沖縄は最後）
+          var prefs = Array.prototype.slice.call(root.querySelectorAll(".jm-svg .pref"));
+          prefs.forEach(function (el) { el.setAttribute("fill", LAND); });
+          prefs.slice().sort(function (a, b) { return M.els[a.getAttribute("data-pref")].c[1] - M.els[b.getAttribute("data-pref")].c[1]; }).forEach(function (el, i) {
+            var t = el.getAttribute("data-pref") === "47" ? 2.1 : 0.7 + (i / 46) * 1.3;
+            tl.fromTo(el, { opacity: 0, scale: 0.4, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.32, ease: "back.out(2.2)" }, t);
+          });
+          tl.to(root.querySelector(".jm-svg .inset-frame"), { opacity: 1, duration: 0.3 }, 2.0);
+
+          // 2: 少ない県から順に塗る → 凡例
+          prefs.slice().sort(function (a, b) {
+            var va = values[a.getAttribute("data-pref")], vb = values[b.getAttribute("data-pref")];
+            return (va == null ? -Infinity : va) - (vb == null ? -Infinity : vb);
+          }).forEach(function (el, i) {
+            tl.to(el, { attr: { fill: fill[el.getAttribute("data-pref")] }, duration: 0.25 }, 2.6 + (i / 46) * 2.2);
+          });
+          tl.to(root.querySelector(".jm-legend"), { opacity: 1, duration: 0.4 }, 2.6);
+          tl.to(root.querySelector(".jm-source"), { opacity: 1, duration: 0.5 }, 1.0);
+
+          // 3: 吹き出しの県が跳ねて、数字が出る
+          bubbles.forEach(function (b, i) {
+            var t = 5.4 + i * 0.9;
+            tl.fromTo(b.pref, { scale: 1, transformOrigin: "50% 50%" }, { scale: 1.12, duration: 0.18, yoyo: true, repeat: 1, ease: "sine.inOut" }, t);
+            tl.fromTo(b.el, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: "back.out(2.5)" }, t);
+          });
+          tl.to({}, { duration: 0.01 }, 9.99);
+
+          // spain-map は fetch の後にタイムラインを登録していた（読み込みが遅いと、書き出しの最初に間に合わない）。ここでは同期で登録する
+          window.__timelines = window.__timelines || {};
+          window.__timelines["japan-map"] = tl;
+        })();
+      </script>
+    </div>
+  </body>
+</html>

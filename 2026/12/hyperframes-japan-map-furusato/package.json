@@ -1,0 +1,10 @@
+{
+  "name": "hyperframes-japan-map",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes hyperframes@0.9.45 preview",
+    "check": "npx --yes hyperframes@0.9.45 check",
+    "render": "npx --yes hyperframes@0.9.45 render"
+  }
+}

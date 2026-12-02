@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>japan-map の見本</title>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #1b1530; }
+    </style>
+  </head>
+  <body>
+    <!-- ブロックを 1 つ置いただけの見本。数字や色を替えるときは data-variable-values に書く（README.md の「数字と色を入れ替える」） -->
+    <div id="root" data-composition-id="main" data-no-timeline data-width="1920" data-height="1080" data-start="0" data-duration="10">
+      <div id="jm-host" data-composition-id="japan-map" data-composition-src="compositions/japan-map.html" data-start="0" data-duration="10" data-track-index="1"></div>
+    </div>
+  </body>
+</html>
